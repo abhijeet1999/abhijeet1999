@@ -10,8 +10,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: egorthinks/git-bonsai@v1
+      - id: bonsai
+        uses: egorthinks/git-bonsai@v1
+        continue-on-error: true
         with:
           # PAT with `repo` scope → private languages color the crown.
           # Falls back to GITHUB_TOKEN (public data only) if the secret is unset.
           github-token: ${{ secrets.BONSAI_GITHUB_TOKEN || github.token }}
+      # An expired or revoked PAT is non-empty, so `||` above can't catch it.
+      - if: steps.bonsai.outcome == 'failure'
+        run: echo "::warning::bonsai failed with BONSAI_GITHUB_TOKEN (expired or revoked?); retrying with GITHUB_TOKEN, public data only."
+      - if: steps.bonsai.outcome == 'failure'
+        uses: egorthinks/git-bonsai@v1
+        with:
+          github-token: ${{ github.token }}
